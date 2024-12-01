@@ -85,4 +85,5 @@ public class WebMvcConfiguration extends WebMvcConfigurationSupport {
         //将转换器放入mvc框架
         converters.add(0,converter);
     }
+
 }
