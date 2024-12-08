@@ -156,4 +156,14 @@ public class DishServiceImpl implements DishService {
         dish.setId(id);
         dishMapper.update(dish);
     }
+
+    /**
+     * 根据分类id查菜品
+     * @param categoryId
+     * @return
+     */
+    public List<Dish> getByCategoryId(Long categoryId) {
+        List<Dish> dishs = dishMapper.getByCategoryId(categoryId);
+        return dishs;
+    }
 }
