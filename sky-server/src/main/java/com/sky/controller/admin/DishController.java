@@ -110,13 +110,14 @@ public class DishController {
     /**
      * 根据分类id查菜品
      * @param categoryId
+     * @param name
      * @return
      */
     @GetMapping("/list")
     @ApiOperation("根据分类id查菜品")
-    public Result<List<Dish>> getByCategoryId(Long categoryId){
-        log.info("根据分类id查菜品:{}",categoryId);
-        List<Dish> dishs = dishService.getByCategoryId(categoryId);
+    public Result<List<Dish>> getByCategoryId(Long categoryId,String name){
+        log.info("根据分类id或name查菜品:{},{}",categoryId,name);
+        List<Dish> dishs = dishService.list(categoryId,name);
         return Result.success(dishs);
     }
 }

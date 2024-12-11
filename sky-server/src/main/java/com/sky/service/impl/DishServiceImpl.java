@@ -158,12 +158,18 @@ public class DishServiceImpl implements DishService {
     }
 
     /**
-     * 根据分类id查菜品
+     * 根据分类id或name查询菜品
      * @param categoryId
+     * @param name
      * @return
      */
-    public List<Dish> getByCategoryId(Long categoryId) {
-        List<Dish> dishs = dishMapper.getByCategoryId(categoryId);
-        return dishs;
+    public List<Dish> list(Long categoryId, String name) {
+        Dish dish = Dish.builder()
+                .categoryId(categoryId)
+                .name(name)
+                .status(StatusConstant.ENABLE)
+                .build();
+        return dishMapper.list(dish);
     }
+
 }

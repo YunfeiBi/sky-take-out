@@ -49,10 +49,12 @@ public interface DishService {
      */
     void startOrStop(Integer status,Long id);
 
+
     /**
-     * 根据分类id查菜品
+     * 根据分类id或name查询菜品
      * @param categoryId
+     * @param name
      * @return
      */
-    List<Dish> getByCategoryId(Long categoryId);
+    List<Dish> list(Long categoryId, String name);
 }
