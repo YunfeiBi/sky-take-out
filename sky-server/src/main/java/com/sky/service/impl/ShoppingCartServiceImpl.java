@@ -81,4 +81,12 @@ public class ShoppingCartServiceImpl implements ShoppingCartService {
         List<ShoppingCart> list = shoppingCartMapper.list(shoppingCart);
         return list;
     }
+
+    /**
+     * 清空购物车
+     */
+    public void cleanShoppingCart() {
+        Long currentUserId = BaseContext.getCurrentId();
+        shoppingCartMapper.deleteByUserId(currentUserId);
+    }
 }
