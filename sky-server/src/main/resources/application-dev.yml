@@ -21,3 +21,10 @@ sky:
   wechat:
     appid: wx8ba99e66cfba648c
     secret: fbab351e2066be0845634fd262623f33
+    mchid: 1561414331
+    mch-serial-no:
+    private-key-file-path:
+    api-v3-key:
+    we-chat-pay-cert-file-path:
+    notify-url: /notify/paySuccess
+    refund-notify-url: /notify/refundSuccess

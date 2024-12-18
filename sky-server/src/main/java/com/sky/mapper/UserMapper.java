@@ -16,6 +16,14 @@ public interface UserMapper {
     User getByOpenid(String openid);
 
     /**
+     * 根据userId查询用户
+     * @param userId
+     * @return
+     */
+    @Select("select * from user where id = #{userId}")
+    User getById(Long userId);
+
+    /**
      * 插入用户
      * @param user
      */
