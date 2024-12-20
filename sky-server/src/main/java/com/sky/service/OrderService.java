@@ -1,9 +1,14 @@
 package com.sky.service;
 
+import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
+import com.sky.entity.Orders;
+import com.sky.result.PageResult;
 import com.sky.vo.OrderPaymentVO;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.OrderVO;
 
 public interface OrderService {
 
@@ -27,4 +32,74 @@ public interface OrderService {
      */
     void paySuccess(String outTradeNo);
 
+    /**
+     * 显示订单列表详情
+     * @param id
+     * @return
+     */
+    OrderVO showOrder(Long id);
+
+    /**
+     * 历史订单分页查询
+     * @param page
+     * @param pageSize
+     * @param status
+     * @return
+     */
+    PageResult pageQueryForUser(int page, int pageSize, Integer status);
+
+    /**
+     * 取消订单
+     * @param id
+     */
+    void cancelOrder(Long id);
+
+    /**
+     *
+     * @param id
+     */
+    void repetition(Long id);
+
+    /**
+     * 管理端订单条件查询
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO);
+
+    /**
+     * 统计各个订单状态的数量
+     * @return
+     */
+    OrderStatisticsVO countOrdersByStatus();
+
+    /**
+     * 接单
+     * @param orders
+     */
+    void confirmOrder(Orders orders);
+
+    /**
+     * 拒单
+     * @param order
+     */
+    void objection(Orders order);
+
+    /**
+     * 派送
+     * @param id
+     */
+    void delivery(Long id);
+
+    /**
+     * 取消订单
+     * @param order
+     */
+    void cancelByAdmin(Orders order);
+
+    /**
+     * 完成订单
+     * @param id
+     */
+    void complete(Long id);
 }

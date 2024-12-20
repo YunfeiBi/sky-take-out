@@ -3,6 +3,7 @@ package com.sky.mapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import com.sky.entity.OrderDetail;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -14,4 +15,12 @@ public interface OrderDetailMapper {
      * @param orderDetailList
      */
     void insertBatch(List<OrderDetail> orderDetailList);
+
+    /**
+     * 根据订单Id查订单明细
+     * @param order_id
+     * @return
+     */
+    @Select("select * from order_detail where order_id = #{order_id}")
+    List<OrderDetail> getById(Long order_id);
 }

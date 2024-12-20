@@ -1,29 +1,36 @@
 package com.sky.service.impl;
 
 import com.alibaba.fastjson.JSONObject;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
+import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.dto.OrdersPaymentDTO;
 import com.sky.dto.OrdersSubmitDTO;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
-import com.sky.exception.OrderBusinessException;
 import com.sky.exception.ShoppingCartBusinessException;
 import com.sky.mapper.*;
+import com.sky.result.PageResult;
 import com.sky.service.OrderService;
 import com.sky.utils.WeChatPayUtil;
 import com.sky.vo.OrderPaymentVO;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.OrderSubmitVO;
+import com.sky.vo.OrderVO;
 import lombok.extern.slf4j.Slf4j;
+import org.aspectj.weaver.ast.Or;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -74,6 +81,9 @@ public class OrderServiceImpl implements OrderService {
         orders.setPhone(addressBook.getPhone());
         orders.setConsignee(addressBook.getConsignee());
         orders.setUserId(userId);
+        //设置详细地址
+        AddressBook addressBook1 = addressBookMapper.getById(orders.getAddressBookId());
+        orders.setAddress(addressBook1.getDetail());
 
         orderMapper.insert(orders);
         //向订单明细表插入n条数据 :批量插入
@@ -170,4 +180,201 @@ public class OrderServiceImpl implements OrderService {
         orderMapper.update(orders);
     }
 
+    /**
+     * 显示订单列表详情
+     * @param id
+     * @return
+     */
+    public OrderVO showOrder(Long id) {
+        OrderVO orderVO = orderMapper.list(id);
+        //查询订单明细表
+        List<OrderDetail> orderDetailList = orderDetailMapper.getById(orderVO.getId());
+        orderVO.setOrderDetailList(orderDetailList);
+        return orderVO;
+    }
+
+    /**
+     * 历史订单分页查询
+     * @param pageNum
+     * @param pageSize
+     * @param status
+     * @return
+     */
+    public PageResult pageQueryForUser(int pageNum, int pageSize, Integer status) {
+        PageHelper.startPage(pageNum,pageSize);
+        OrdersPageQueryDTO ordersPageQueryDTO = new OrdersPageQueryDTO();
+        ordersPageQueryDTO.setStatus(status);
+        ordersPageQueryDTO.setUserId(BaseContext.getCurrentId());
+        Page<Orders> page = orderMapper.pageQuery(ordersPageQueryDTO);
+
+        //查询orderDetail数据
+        List<Orders> ordersList = page.getResult();
+        List<OrderVO> orderVOList = new ArrayList<>();
+        //将orders转为orderVO
+        if (ordersList != null || ordersList.size() > 0) {
+            for (Orders orders : ordersList) {
+                List<OrderDetail> orderDetailList = orderDetailMapper.getById(orders.getId());
+                OrderVO orderVO = new OrderVO();
+                BeanUtils.copyProperties(orders, orderVO);
+                orderVO.setOrderDetailList(orderDetailList);
+                orderVOList.add(orderVO);
+            }
+        }
+        return new PageResult(page.getTotal(),orderVOList);
+    }
+
+    /**
+     * 取消订单
+     * @param id
+     */
+    public void cancelOrder(Long id) {
+        Orders orders = new Orders();
+        orders.setId(id);
+        orders.setStatus(Orders.CANCELLED);
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 再来一单
+     * @param id
+     */
+    @Transactional
+    public void repetition(Long id) {
+        //查询这个订单的信息
+        Orders orders = orderMapper.getById(id);
+        //重置属性
+        orders.setOrderTime(LocalDateTime.now());
+        orders.setPayStatus(Orders.UN_PAID);
+        orders.setStatus(Orders.PENDING_PAYMENT);
+        orders.setNumber(String.valueOf(System.currentTimeMillis()));
+        //设置预计送达时间
+        orders.setEstimatedDeliveryTime(LocalDateTime.now().plusHours(1));
+        orders.setCheckoutTime(null);
+
+        //插入订单数据
+        orderMapper.insert(orders);
+        //查询订单明细
+        List<OrderDetail> orderDetailList = orderDetailMapper.getById(id);
+        for (OrderDetail orderDetail : orderDetailList) {
+            //设置订单明细的订单Id
+            orderDetail.setOrderId(orders.getId());
+        }
+        //插入订单明细数据
+        orderDetailMapper.insertBatch(orderDetailList);
+    }
+
+    /**
+     * 管理端订单条件查询
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    public PageResult conditionSearch(OrdersPageQueryDTO ordersPageQueryDTO) {
+        PageHelper.startPage(ordersPageQueryDTO.getPage(),ordersPageQueryDTO.getPageSize());
+        Page<Orders> page = orderMapper.pageQuery(ordersPageQueryDTO);
+
+        List<OrderVO> orderVOList = getOrderVOList(page);
+        return new PageResult(page.getTotal(),orderVOList);
+    }
+
+    /**
+     * 统计各个订单状态的数量
+     * @return
+     */
+    public OrderStatisticsVO countOrdersByStatus() {
+        //获得待接单,待配送,派送中的订单数量
+        Integer number1 = orderMapper.countByStatus(Orders.TO_BE_CONFIRMED);
+        Integer number2 = orderMapper.countByStatus(Orders.CONFIRMED);
+        Integer number3 = orderMapper.countByStatus(Orders.DELIVERY_IN_PROGRESS);
+        return new OrderStatisticsVO(number1,number2,number3);
+    }
+
+    /**
+     * 接单
+     * @param orders
+     */
+    public void confirmOrder(Orders orders) {
+        orders.setStatus(Orders.CONFIRMED);
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 拒单
+     * @param order
+     */
+    public void objection(Orders order) {
+        order.setStatus(Orders.CANCELLED);
+        orderMapper.update(order);
+    }
+
+    /**
+     * 派送
+     * @param id
+     */
+    public void delivery(Long id) {
+        Orders orders = new Orders();
+        orders.setId(id);
+        orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 管理端取消订单
+     * @param order
+     */
+    public void cancelByAdmin(Orders order) {
+        order.setStatus(Orders.CANCELLED);
+        orderMapper.update(order);
+    }
+
+    /**
+     * 完成订单
+     * @param id
+     */
+    public void complete(Long id) {
+        Orders orders = new Orders();
+        orders.setId(id);
+        orders.setStatus(Orders.COMPLETED);
+        orderMapper.update(orders);
+    }
+
+    /**
+     * 返回OrderVO
+     * @param page
+     * @return
+     */
+    private List<OrderVO> getOrderVOList(Page<Orders> page) {
+        List<Orders> ordersList = page.getResult();
+        List<OrderVO> orderVOList = new ArrayList<>();
+        if (!CollectionUtils.isEmpty(ordersList)){
+            for (Orders orders : ordersList) {
+                OrderVO orderVO = new OrderVO();
+                BeanUtils.copyProperties(orders, orderVO);
+
+                String orderDishes = getOrderDishesStr(orders);
+                orderVO.setOrderDishes(orderDishes);
+                orderVOList.add(orderVO);
+            }
+        }
+        return orderVOList;
+    }
+
+    /**
+     * 将一个订单的所有菜品信息拼接成字符串
+     * @param orders
+     * @return
+     */
+    private String getOrderDishesStr(Orders orders){
+        //查询订单菜品详细信息
+        List<OrderDetail> detailList = orderDetailMapper.getById(orders.getId());
+        //将每一条订单菜品信息拼接为字符串:红烧鲤鱼*3
+        //使用映射转换:OrderDetail-->String
+        List<String> orderDishesList = detailList.stream().map(x -> {
+            String orderDish = x.getName() + "*" + x.getNumber() + ";";
+            return orderDish;
+        }).collect(Collectors.toList());
+        //将该订单对应的所有菜品信息拼接在一起
+        //在String.join()方法中，第1个参数是分隔符，第2个参数是需要进行拼接的元素，
+        // 可以是多个字符串，可以是字符串数组，可以是字符串队列。
+        return String.join("",orderDishesList);
+    }
 }

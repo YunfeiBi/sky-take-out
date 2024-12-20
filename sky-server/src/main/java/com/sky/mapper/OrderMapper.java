@@ -1,7 +1,10 @@
 package com.sky.mapper;
 
 
+import com.github.pagehelper.Page;
+import com.sky.dto.OrdersPageQueryDTO;
 import com.sky.entity.Orders;
+import com.sky.vo.OrderVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -34,4 +37,35 @@ public interface OrderMapper {
      */
     @Update("update orders set status = #{status}, pay_status = #{payStatus},checkout_time = #{checkoutTime} where number = #{number}")
     void updateStatus(Orders order);
+
+    /**
+     * 显示订单详情
+     * @param id
+     * @return
+     */
+    @Select("select * from orders where id = #{id}")
+    OrderVO list(Long id);
+
+    /**
+     * 订单分页查询
+     * @param ordersPageQueryDTO
+     * @return
+     */
+    Page<Orders> pageQuery(OrdersPageQueryDTO ordersPageQueryDTO);
+
+    /**
+     * 根据Id查询订单数据
+     * @param id
+     * @return
+     */
+    @Select("select * from orders where id = #{id}")
+    Orders getById(Long id);
+
+    /**
+     * 统计各个订单状态的数量
+     * @param statusNum
+     * @return
+     */
+    @Select("select count(*) from orders where status = #{statusNum}")
+    Integer countByStatus(Integer statusNum);
 }
