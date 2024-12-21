@@ -44,7 +44,7 @@ public interface OrderMapper {
      * @return
      */
     @Select("select * from orders where id = #{id}")
-    OrderVO list(Long id);
+    Orders list(Long id);
 
     /**
      * 订单分页查询

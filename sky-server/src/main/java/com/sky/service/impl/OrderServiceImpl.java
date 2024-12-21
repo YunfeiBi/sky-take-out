@@ -7,9 +7,7 @@ import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.sky.constant.MessageConstant;
 import com.sky.context.BaseContext;
-import com.sky.dto.OrdersPageQueryDTO;
-import com.sky.dto.OrdersPaymentDTO;
-import com.sky.dto.OrdersSubmitDTO;
+import com.sky.dto.*;
 import com.sky.entity.*;
 import com.sky.exception.AddressBookBusinessException;
 import com.sky.exception.OrderBusinessException;
@@ -204,7 +202,9 @@ public class OrderServiceImpl implements OrderService {
      * @return
      */
     public OrderVO showOrder(Long id) {
-        OrderVO orderVO = orderMapper.list(id);
+        Orders orders = orderMapper.list(id);
+        OrderVO orderVO = new OrderVO();
+        BeanUtils.copyProperties(orders, orderVO);
         //查询订单明细表
         List<OrderDetail> orderDetailList = orderDetailMapper.getById(orderVO.getId());
         orderVO.setOrderDetailList(orderDetailList);
@@ -246,9 +246,21 @@ public class OrderServiceImpl implements OrderService {
      * @param id
      */
     public void cancelOrder(Long id) {
-        Orders orders = new Orders();
+        //1.查询订单是否存在
+        Orders orders = orderMapper.list(id);
+        if (orders == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_NOT_FOUND);
+        }
+        //2.判断订单的状态是否支持取消
+        if (orders.getStatus() > 2) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        //3.待接单状态下取消订单,退款,修改订单信息
         orders.setId(id);
         orders.setStatus(Orders.CANCELLED);
+        orders.setPayStatus(orders.REFUND);
+        orders.setCancelReason("用户取消");
+        orders.setCancelTime(LocalDateTime.now());
         orderMapper.update(orders);
     }
 
@@ -259,26 +271,20 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void repetition(Long id) {
         //查询这个订单的信息
-        Orders orders = orderMapper.getById(id);
-        //重置属性
-        orders.setOrderTime(LocalDateTime.now());
-        orders.setPayStatus(Orders.UN_PAID);
-        orders.setStatus(Orders.PENDING_PAYMENT);
-        orders.setNumber(String.valueOf(System.currentTimeMillis()));
-        //设置预计送达时间
-        orders.setEstimatedDeliveryTime(LocalDateTime.now().plusHours(1));
-        orders.setCheckoutTime(null);
-
-        //插入订单数据
-        orderMapper.insert(orders);
+        Long userId = BaseContext.getCurrentId();
         //查询订单明细
         List<OrderDetail> orderDetailList = orderDetailMapper.getById(id);
-        for (OrderDetail orderDetail : orderDetailList) {
-            //设置订单明细的订单Id
-            orderDetail.setOrderId(orders.getId());
-        }
-        //插入订单明细数据
-        orderDetailMapper.insertBatch(orderDetailList);
+
+        //将订单详情对象转换为购物车对象
+        List<ShoppingCart> shoppingCartList = orderDetailList.stream().map(x ->{
+            ShoppingCart shoppingCart = new ShoppingCart();
+            BeanUtils.copyProperties(x, shoppingCart);
+            shoppingCart.setUserId(userId);
+            shoppingCart.setCreateTime(LocalDateTime.now());
+            return shoppingCart;
+        }).collect(Collectors.toList());
+        //插入购物车
+        shoppingCartMapper.insertBatch(shoppingCartList);
     }
 
     /**
@@ -310,18 +316,35 @@ public class OrderServiceImpl implements OrderService {
      * 接单
      * @param orders
      */
-    public void confirmOrder(Orders orders) {
+    public void confirmOrder(OrdersConfirmDTO orders) {
         orders.setStatus(Orders.CONFIRMED);
-        orderMapper.update(orders);
+        Orders order = new Orders();
+        BeanUtils.copyProperties(orders, order);
+        orderMapper.update(order);
     }
 
     /**
      * 拒单
-     * @param order
+     * @param ordersRejectionDTO
      */
-    public void objection(Orders order) {
-        order.setStatus(Orders.CANCELLED);
-        orderMapper.update(order);
+    public void rejection(OrdersRejectionDTO ordersRejectionDTO) {
+        //只有订单状态为2的订单才可以接单
+        Orders ordersDB = orderMapper.getById(ordersRejectionDTO.getId());
+        if (!ordersDB.getStatus().equals(Orders.TO_BE_CONFIRMED) || ordersDB == null) {
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+        if (ordersDB.getPayStatus() == Orders.PAID) {
+            log.info("用户已付款,拒单需要退款");
+        }
+        // 拒单需要退款，根据订单id更新订单状态、拒单原因、取消时间
+        Orders orders = new Orders();
+        orders.setId(ordersDB.getId());
+        orders.setStatus(Orders.CANCELLED);
+        orders.setRejectionReason(ordersRejectionDTO.getRejectionReason());
+        orders.setCancelTime(LocalDateTime.now());
+        orders.setPayStatus(Orders.REFUND);
+
+        orderMapper.update(orders);
     }
 
     /**
@@ -329,6 +352,12 @@ public class OrderServiceImpl implements OrderService {
      * @param id
      */
     public void delivery(Long id) {
+        // 根据id查询订单
+        Orders ordersDB = orderMapper.getById(id);
+        //  判断订单是否存在
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
         Orders orders = new Orders();
         orders.setId(id);
         orders.setStatus(Orders.DELIVERY_IN_PROGRESS);
@@ -337,11 +366,28 @@ public class OrderServiceImpl implements OrderService {
 
     /**
      * 管理端取消订单
-     * @param order
+     * @param ordersCancelDTO
      */
-    public void cancelByAdmin(Orders order) {
-        order.setStatus(Orders.CANCELLED);
-        orderMapper.update(order);
+    public void cancelByAdmin(OrdersCancelDTO ordersCancelDTO) {
+        // 根据id查询订单
+        Orders ordersDB = orderMapper.getById(ordersCancelDTO.getId());
+        //  判断订单是否存在
+        if(ordersDB == null){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
+
+        //如果用户已付款,需要退款
+        if(ordersDB.getPayStatus() == Orders.PAID){
+            log.info("执行退款操作");
+        }
+        // 管理端取消订单需要退款，根据订单id更新订单状态、取消原因、取消时间
+        Orders orders = new Orders();
+        orders.setId(ordersCancelDTO.getId());
+        orders.setStatus(Orders.CANCELLED);
+        orders.setCancelReason(ordersCancelDTO.getCancelReason());
+        orders.setCancelTime(LocalDateTime.now());
+        orders.setPayStatus(Orders.REFUND);
+        orderMapper.update(orders);
     }
 
     /**
@@ -349,9 +395,16 @@ public class OrderServiceImpl implements OrderService {
      * @param id
      */
     public void complete(Long id) {
+        // 根据id查询订单
+        Orders ordersDB = orderMapper.getById(id);
+        //  判断订单是否存在
+        if(ordersDB == null || !ordersDB.getStatus().equals(Orders.DELIVERY_IN_PROGRESS)){
+            throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
+        }
         Orders orders = new Orders();
         orders.setId(id);
         orders.setStatus(Orders.COMPLETED);
+        orders.setDeliveryTime(LocalDateTime.now());
         orderMapper.update(orders);
     }
 

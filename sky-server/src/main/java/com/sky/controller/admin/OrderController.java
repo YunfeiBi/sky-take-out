@@ -1,6 +1,6 @@
 package com.sky.controller.admin;
 
-import com.sky.dto.OrdersPageQueryDTO;
+import com.sky.dto.*;
 import com.sky.entity.Orders;
 import com.sky.result.PageResult;
 import com.sky.result.Result;
@@ -66,7 +66,7 @@ public class OrderController {
      */
     @PutMapping("/confirm")
     @ApiOperation("接单")
-    public Result confirmOrder(@RequestBody Orders orders){
+    public Result confirmOrder(@RequestBody OrdersConfirmDTO orders){
         log.info("接单....");
         orderService.confirmOrder(orders);
         return Result.success();
@@ -79,9 +79,9 @@ public class OrderController {
      */
     @PutMapping("/rejection")
     @ApiOperation("拒单")
-    public Result objectOrder(@RequestBody Orders order){
+    public Result rejectOrder(@RequestBody OrdersRejectionDTO order){
         log.info("拒单....");
-        orderService.objection(order);
+        orderService.rejection(order);
         return Result.success();
     }
 
@@ -105,7 +105,7 @@ public class OrderController {
      */
     @PutMapping("/cancel")
     @ApiOperation("取消订单")
-    public Result cancelOrder(@RequestBody Orders order){
+    public Result cancelOrder(@RequestBody OrdersCancelDTO order){
         log.info("取消订单....");
         orderService.cancelByAdmin(order);
         return Result.success();
