@@ -1,13 +1,12 @@
 package com.sky.service.impl;
 
+import com.sky.dto.GoodsSalesDTO;
 import com.sky.entity.Orders;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.UserMapper;
 import com.sky.service.ReportService;
-import com.sky.vo.OrderReportVO;
-import com.sky.vo.OrderStatisticsVO;
-import com.sky.vo.TurnoverReportVO;
-import com.sky.vo.UserReportVO;
+import com.sky.vo.*;
+import io.swagger.models.auth.In;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 
 @Service
@@ -161,6 +161,31 @@ public class ReportServiceImpl implements ReportService {
 
         return new OrderReportVO(dates,orderCountListStr,validOrderCountListStr
                 ,totalOrderCount,validOrderCount,orderCompletionRate);
+    }
+
+    /**
+     * 菜品销量top10
+     * @param begin
+     * @param end
+     * @return
+     */
+    public SalesTop10ReportVO getTop10(LocalDate begin, LocalDate end) {
+
+        //查询菜品销量top10
+        // select od.name sum(od.number) number from order_detail od ,orders o where od.order_id = o.id and o.status=5
+        // and o.order_time > ? and o.order_time < ? group by od.name order by number desc limit 0,10
+        LocalDateTime beginTime = LocalDateTime.of(begin, LocalTime.MIN);
+        LocalDateTime endTime = LocalDateTime.of(end, LocalTime.MAX);
+
+        Map map = new HashMap();
+        map.put("beginTime", beginTime);
+        map.put("endTime", endTime);
+
+        List<GoodsSalesDTO> top10List = orderMapper.getSalesTop10(map);
+        List<String> names = top10List.stream().map(GoodsSalesDTO::getName).collect(Collectors.toList());
+        List<Integer> numbers = top10List.stream().map(GoodsSalesDTO::getNumber).collect(Collectors.toList());
+
+        return new SalesTop10ReportVO(StringUtils.join(names,","),StringUtils.join(numbers,","));
     }
 
 
