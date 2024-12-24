@@ -66,12 +66,11 @@ public interface OrderMapper {
     Orders getById(Long id);
 
     /**
-     * 统计各个订单状态的数量
-     * @param statusNum
+     * 统计各个状态订单的数量
+     * @param status
      * @return
      */
-    @Select("select count(*) from orders where status = #{statusNum}")
-    Integer countByStatus(Integer statusNum);
+    Integer countByStatus(Integer status);
 
     /**
      * 根据订单状态和下单时间查询订单
@@ -88,4 +87,11 @@ public interface OrderMapper {
      * @return
      */
     Double getAmountByMap(Map map);
+
+    /**
+     * 根据动态条件统计订单数
+     * @param map
+     * @return
+     */
+    Integer countOrdersByMap(Map map);
 }

@@ -4,6 +4,8 @@ import com.sky.entity.Orders;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.UserMapper;
 import com.sky.service.ReportService;
+import com.sky.vo.OrderReportVO;
+import com.sky.vo.OrderStatisticsVO;
 import com.sky.vo.TurnoverReportVO;
 import com.sky.vo.UserReportVO;
 import lombok.extern.slf4j.Slf4j;
@@ -101,4 +103,65 @@ public class ReportServiceImpl implements ReportService {
         String NewUserStr = StringUtils.join(totalNewUserList, ",");
         return new UserReportVO(dates,userStr,NewUserStr);
     }
+
+    /**
+     * 订单统计
+     * @param begin
+     * @param end
+     * @return
+     */
+    public OrderReportVO getOrderStatistics(LocalDate begin, LocalDate end) {
+        //存放日期的列表
+        List<LocalDate> dateList = new ArrayList<>();
+        dateList.add(begin);
+        while (!begin.equals(end)){
+            begin = begin.plusDays(1);
+            dateList.add(begin);
+        }
+        String dates = StringUtils.join(dateList, ",");
+        //订单数列表
+        List<Integer> orderCountList = new ArrayList<>();
+        //有效订单数列表
+        List<Integer> validOrderCountList = new ArrayList<>();
+        //订单总数
+        Integer totalOrderCount;
+        //有效订单数
+        Integer validOrderCount;
+        for (LocalDate date : dateList){
+            LocalDateTime beginTime = LocalDateTime.of(date, LocalTime.MIN);
+            LocalDateTime endTime = LocalDateTime.of(date, LocalTime.MAX);
+            //查询每天订单总数
+            //select count(id) from orders where order_time < ? and order_time > ?
+            //查询每天有效订单总数
+            //select count(id) from orders where order_time < ? and order_time > ? and status = ?
+
+            Map map = new HashMap();
+            map.put("beginTime", beginTime);
+            map.put("endTime", endTime);
+            Integer Count = orderMapper.countOrdersByMap(map);
+            map.put("status", Orders.COMPLETED);
+            Integer validCount = orderMapper.countOrdersByMap(map);
+
+            orderCountList.add(Count);
+            validOrderCountList.add(validCount);
+        }
+        //可以不查数据库,直接累加列表数据
+//        totalOrderCount = orderMapper.countByStatus(null);
+//        validOrderCount = orderMapper.countByStatus(Orders.COMPLETED);
+        totalOrderCount = orderCountList.stream().reduce(Integer::sum).get();
+        validOrderCount = validOrderCountList.stream().reduce(Integer::sum).get();
+
+        String orderCountListStr = StringUtils.join(orderCountList, ",");
+        String validOrderCountListStr = StringUtils.join(validOrderCountList, ",");
+        //订单完成率
+        Double orderCompletionRate = 0.0;
+        if (totalOrderCount != 0){
+            orderCompletionRate = validOrderCount.doubleValue() / totalOrderCount;
+        }
+
+        return new OrderReportVO(dates,orderCountListStr,validOrderCountListStr
+                ,totalOrderCount,validOrderCount,orderCompletionRate);
+    }
+
+
 }
