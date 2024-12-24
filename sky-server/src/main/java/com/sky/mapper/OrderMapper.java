@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface OrderMapper {
@@ -80,4 +81,11 @@ public interface OrderMapper {
      */
     @Select("select * from orders where status = #{status} and order_time < #{orderTime}")
     List<Orders> getByStatusAndTimeLT(Integer status, LocalDateTime orderTime);
+
+    /**
+     * 统计某天的销售额
+     * @param map
+     * @return
+     */
+    Double getAmountByMap(Map map);
 }
