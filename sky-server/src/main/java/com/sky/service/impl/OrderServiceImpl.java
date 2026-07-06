@@ -24,6 +24,7 @@ import com.sky.vo.OrderVO;
 import com.sky.webSocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,7 +64,8 @@ public class OrderServiceImpl implements OrderService {
     @Value("${sky.baidu.ak}")
     private String ak;
 
-
+    @Autowired
+    private RabbitTemplate rabbitTemplate;  // ← 加到类里面，和 @Autowired 放一起
     /**
      * 用户下单
      * @param ordersSubmitDTO
@@ -124,6 +126,9 @@ public class OrderServiceImpl implements OrderService {
                 .orderNumber(orders.getNumber())
                 .orderAmount(orders.getAmount())
                 .build();
+        // 发消息到 MQ
+        rabbitTemplate.convertAndSend("order.queue", orders.getId());
+        log.info("【MQ】已发送新订单消息: {}", orders.getId());
 
         return orderSubmitVO;
     }
