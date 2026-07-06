@@ -218,6 +218,9 @@ public class OrderServiceImpl implements OrderService {
      */
     public OrderVO showOrder(Long id) {
         Orders orders = orderMapper.list(id);
+        if (!orders.getUserId().equals(BaseContext.getCurrentId())) {
+            throw new OrderBusinessException("无权查看该订单");  // ★ 防越权
+        }
         OrderVO orderVO = new OrderVO();
         BeanUtils.copyProperties(orders, orderVO);
         //查询订单明细表
@@ -244,7 +247,7 @@ public class OrderServiceImpl implements OrderService {
         List<Orders> ordersList = page.getResult();
         List<OrderVO> orderVOList = new ArrayList<>();
         //将orders转为orderVO
-        if (ordersList != null || ordersList.size() > 0) {
+        if (ordersList != null && ordersList.size() > 0) {
             for (Orders orders : ordersList) {
                 List<OrderDetail> orderDetailList = orderDetailMapper.getById(orders.getId());
                 OrderVO orderVO = new OrderVO();
@@ -345,7 +348,7 @@ public class OrderServiceImpl implements OrderService {
     public void rejection(OrdersRejectionDTO ordersRejectionDTO) {
         //只有订单状态为2的订单才可以接单
         Orders ordersDB = orderMapper.getById(ordersRejectionDTO.getId());
-        if (!ordersDB.getStatus().equals(Orders.TO_BE_CONFIRMED) || ordersDB == null) {
+        if (ordersDB == null || !ordersDB.getStatus().equals(Orders.TO_BE_CONFIRMED) ) {
             throw new OrderBusinessException(MessageConstant.ORDER_STATUS_ERROR);
         }
         if (ordersDB.getPayStatus() == Orders.PAID) {

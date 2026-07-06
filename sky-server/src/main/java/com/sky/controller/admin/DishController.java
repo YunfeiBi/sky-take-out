@@ -25,10 +25,15 @@ import java.util.Set;
 @Api(tags = "菜品相关接口")
 @Slf4j
 public class DishController {
-    @Autowired
-    private DishService dishService;
-    @Autowired
-    private RedisTemplate redisTemplate;
+    //替换Autowired注入
+    private final DishService dishService;           // ★ final，不可变
+    private final RedisTemplate redisTemplate;
+
+    // ★ 构造器：Spring 自动调用，注入参数
+    public DishController(DishService dishService, RedisTemplate redisTemplate) {
+        this.dishService = dishService;
+        this.redisTemplate = redisTemplate;
+    }
 
     /**
      * 新增菜品

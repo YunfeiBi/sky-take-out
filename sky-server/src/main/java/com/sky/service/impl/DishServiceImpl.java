@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -82,7 +83,7 @@ public class DishServiceImpl implements DishService {
         //判断菜品是否能删除:是否起售中?
         for (Long id : ids) {
             Dish dish = dishMapper.getById(id);
-            if (dish.getStatus() == StatusConstant.ENABLE) {
+            if (Objects.equals(dish.getStatus(), StatusConstant.ENABLE)) {
                 //菜品处于起售中
                 throw new DeletionNotAllowedException(MessageConstant.DISH_ON_SALE);
             }

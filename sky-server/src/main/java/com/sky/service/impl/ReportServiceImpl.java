@@ -5,13 +5,21 @@ import com.sky.entity.Orders;
 import com.sky.mapper.OrderMapper;
 import com.sky.mapper.UserMapper;
 import com.sky.service.ReportService;
+import com.sky.service.WorkspaceService;
 import com.sky.vo.*;
 import io.swagger.models.auth.In;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.poi.xssf.usermodel.XSSFRow;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import javax.servlet.ServletOutputStream;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -30,6 +38,8 @@ public class ReportServiceImpl implements ReportService {
     private OrderMapper orderMapper;
     @Autowired
     private UserMapper userMapper;
+    @Autowired
+    private WorkspaceService  workspaceService;
 
     /**
      * 统计时间段内的营业额
@@ -186,6 +196,57 @@ public class ReportServiceImpl implements ReportService {
         List<Integer> numbers = top10List.stream().map(GoodsSalesDTO::getNumber).collect(Collectors.toList());
 
         return new SalesTop10ReportVO(StringUtils.join(names,","),StringUtils.join(numbers,","));
+    }
+
+    /**
+     * 导出运营数据报表
+     * @param response
+     */
+    public void exportBussinessData(HttpServletResponse response) {
+        //1.查询数据库获得数据---近三十天
+        LocalDate dateBegin = LocalDate.now().minusDays(30);
+        LocalDate dateEnd = LocalDate.now().minusDays(1);
+
+        BusinessDataVO businessData = workspaceService.getBusinessData(LocalDateTime.of(dateBegin, LocalTime.MIN), LocalDateTime.of(dateEnd, LocalTime.MAX));
+        //2.通过POI写入到文件
+        InputStream in = this.getClass().getClassLoader().getResourceAsStream("templete/运营数据报表模板.xlsx");
+        try {
+            //基于模板创建文件
+            XSSFWorkbook excel = new XSSFWorkbook(in);
+            //获取sheet
+            XSSFSheet sheet = excel.getSheetAt(0);
+            //填充时间数据
+            sheet.getRow(1).getCell(1).setCellValue("时间:" + dateBegin + "-" + dateEnd);
+            //填充概览数据
+            sheet.getRow(3).getCell(2).setCellValue(businessData.getTurnover());
+            sheet.getRow(3).getCell(4).setCellValue(businessData.getOrderCompletionRate());
+            sheet.getRow(3).getCell(6).setCellValue(businessData.getNewUsers());
+            sheet.getRow(4).getCell(2).setCellValue(businessData.getValidOrderCount());
+            sheet.getRow(4).getCell(4).setCellValue(businessData.getUnitPrice());
+            //填充明细数据
+            for (int i = 0; i < 30; i++) {
+                LocalDate date = dateBegin.plusDays(i);
+                BusinessDataVO oneData = workspaceService.getBusinessData(LocalDateTime.of(date, LocalTime.MIN), LocalDateTime.of(date, LocalTime.MAX));
+                XSSFRow row = sheet.getRow(i + 7);
+                row.getCell(1).setCellValue(date);
+                row.getCell(2).setCellValue(oneData.getTurnover());
+                row.getCell(3).setCellValue(oneData.getValidOrderCount());
+                row.getCell(4).setCellValue(oneData.getOrderCompletionRate());
+                row.getCell(5).setCellValue(oneData.getUnitPrice());
+                row.getCell(6).setCellValue(oneData.getNewUsers());
+            }
+
+            //3.通过输出流将Excel文件下载到客户端浏览器
+            ServletOutputStream out = response.getOutputStream();
+            excel.write(out);
+            //关闭资源
+            in.close();
+            excel.close();
+            out.close();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+
     }
 
 
